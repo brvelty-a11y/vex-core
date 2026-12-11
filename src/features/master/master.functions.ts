@@ -6,6 +6,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sendPasswordLink } from "@/features/auth/bootstrap.server";
 import { ensureOwnerAccount } from "./owner.server";
+import { ensureWorkspaceSettings } from "./workspace.server";
 import { SLUG_PATTERN } from "./workspace-rules";
 
 const workspaceFields = z.object({
@@ -23,6 +24,13 @@ function resetLink() {
 }
 const slugError = (code: string | undefined, fallback: string) =>
   new Error(code === "23505" ? "Este identificador já está em uso." : fallback);
+/** Admin operations need the server-only key. Fail with a clear message when it is missing. */
+function requireServiceRole() {
+  if (!process.env["SUPABASE_SERVICE_ROLE_KEY"])
+    throw new Error(
+      "O servidor não está configurado: falta a variável SUPABASE_SERVICE_ROLE_KEY. Configure-a e tente novamente.",
+    );
+}
 
 export const getMasterData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -95,12 +103,14 @@ export const createWorkspace = createServerFn({ method: "POST" })
   .inputValidator(workspaceFields)
   .handler(async ({ context, data }) => {
     await requireMaster(context);
+    requireServiceRole();
     const result = await context.supabase
       .from("workspaces")
       .insert({ ...data, status: "active" })
       .select("id")
       .single();
     if (result.error) throw slugError(result.error.code, "Não foi possível criar o Workspace.");
+    await ensureWorkspaceSettings(result.data.id);
     return result.data;
   });
 
@@ -145,6 +155,7 @@ export const setOwner = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     await requireMaster(context);
+    requireServiceRole();
     await ensureOwnerAccount(data.email, data.name);
     const linked = await context.supabase.rpc("set_workspace_owner", {
       p_workspace_id: data.workspaceId,

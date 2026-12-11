@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, LayoutGrid, LogOut, Menu, ShieldCheck, X, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,11 +51,23 @@ export function AppShell({
           <span>{master ? "Ambiente Master" : workspaceName}</span>
         </div>
         <div className="nav-caption">{master ? "PLATAFORMA" : "WORKSPACE"}</div>
-        <Button variant="ghost" className="sidebar-nav" onClick={() => setOpen(false)}>
-          {master ? <Building2 /> : <LayoutGrid />}
-          {master ? "Workspaces" : "Visão geral"}
-          <ChevronRight className="ml-auto" />
-        </Button>
+        {master ? (
+          <Button asChild variant="ghost" className="sidebar-nav">
+            <Link to="/master" onClick={() => setOpen(false)}>
+              <Building2 />
+              Workspaces
+              <ChevronRight className="ml-auto" />
+            </Link>
+          </Button>
+        ) : (
+          <Button asChild variant="ghost" className="sidebar-nav">
+            <Link to="/workspace" onClick={() => setOpen(false)}>
+              <LayoutGrid />
+              Visão geral
+              <ChevronRight className="ml-auto" />
+            </Link>
+          </Button>
+        )}
         <div className="sidebar-bottom">
           <div className="security-note">
             <ShieldCheck />

@@ -63,6 +63,7 @@ export function WorkspaceFormDialog({
         toast.success("Workspace atualizado.");
       } else {
         const created = await create({ data: { name, slug } });
+        toast.success("Workspace criado.");
         onCreated?.(created.id);
       }
       await cache.invalidateQueries({ queryKey: ["master"] });

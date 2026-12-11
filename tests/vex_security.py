@@ -38,7 +38,7 @@ def account(name):
     email = f'vex-test-{uuid.uuid4().hex}@example.com'
     password = secrets.token_urlsafe(32) + 'aA1!'
     created = admin('POST', '/auth/v1/admin/users', {'email': email, 'password': password, 'email_confirm': True, 'user_metadata': {'name': name}})
-    user = {'id': created['id'], 'email': email, 'password': password}
+    user = {'id': created['id'], 'email': email, 'password': password, 'name': name}
     users.append(user)
     auth = requests.post(URL + '/auth/v1/token?grant_type=password', headers={'apikey': PUBLIC}, json={'email': email, 'password': password}, timeout=30)
     auth.raise_for_status()
@@ -78,13 +78,28 @@ async def main():
             response.raise_for_status()
             workspaces.append(response.json()[0]['id'])
         check(len(workspaces) == 2, 'Master creates two Workspaces through the UI and reads them back')
+        for wid in workspaces:
+            settings = user_request(master, 'GET', 'workspace_settings', query='?workspace_id=eq.' + wid)
+            settings.raise_for_status()
+            check(len(settings.json()) == 1, 'The new Workspace has its settings row')
+        first = user_request(master, 'GET', 'workspaces', query='?id=eq.' + workspaces[0]).json()[0]
+        duplicate = user_request(master, 'POST', 'workspaces', {'name': 'Duplicado', 'slug': first['slug']})
+        check(duplicate.status_code == 409, 'A duplicate slug is rejected by the database')
         for name, member in zip(names, [member_a, member_b]):
-            await page.get_by_role('button', name='Administrar ' + name, exact=True).click()
-            await page.get_by_label('E-mail da conta existente', exact=True).fill(member['email'])
-            await page.get_by_role('button', name='Vincular usuário', exact=True).click()
-            await page.get_by_text('Usuário vinculado ao Workspace.', exact=True).wait_for()
-            await page.keyboard.press('Escape')
-            await page.get_by_role('dialog').wait_for(state='hidden')
+            await page.get_by_role('link', name='Ver detalhes de ' + name, exact=True).click()
+            await page.get_by_role('heading', name=name, exact=True).wait_for()
+            await page.get_by_role('button', name='Adicionar responsável', exact=True).click()
+            dialog = page.get_by_role('dialog')
+            await dialog.get_by_label('Nome', exact=True).fill(member['name'])
+            await dialog.get_by_label('E-mail', exact=True).fill(member['email'])
+            await dialog.get_by_role('button', name='Adicionar responsável', exact=True).click()
+            await dialog.wait_for(state='hidden')
+            owners = user_request(master, 'GET', 'workspace_members', query='?role=eq.owner&select=user_id,role,workspace_id')
+            owners.raise_for_status()
+            check(any(o['user_id'] == member['id'] and o['role'] == 'owner' for o in owners.json()),
+                  'Owner is linked with the owner role: ' + member['email'])
+            await page.get_by_role('link', name='Voltar para Workspaces', exact=True).click()
+            await page.get_by_role('heading', name='Workspaces', exact=True).wait_for()
         check(len(user_request(master, 'GET', 'workspace_members').json()) == 2, 'Users linked through the UI; Master is not automatically a member')
         await page.screenshot(path=str(ARTIFACTS / 'master-desktop.png'))
         await page.set_viewport_size({'width':390,'height':844})

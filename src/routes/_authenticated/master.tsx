@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { accessQuery } from "@/features/auth/queries";
 import { masterQuery } from "@/features/master/queries";
-import { MasterPage } from "@/features/master/master-page";
+import { MasterList } from "@/features/master/master-list";
 export const Route = createFileRoute("/_authenticated/master")({
   loader: async ({ context }) => {
     const access = await context.queryClient.fetchQuery(accessQuery);
@@ -18,5 +18,5 @@ export const Route = createFileRoute("/_authenticated/master")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: MasterPage,
+  component: MasterList,
 });
