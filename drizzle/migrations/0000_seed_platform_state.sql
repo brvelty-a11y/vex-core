@@ -1,0 +1,1 @@
+INSERT INTO public.platform_state (id, status) VALUES (true, 'not_initialized') ON CONFLICT (id) DO NOTHING;
